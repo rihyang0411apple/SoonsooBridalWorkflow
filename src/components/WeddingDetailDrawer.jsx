@@ -182,24 +182,32 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
               <span className="text-xs text-slate-400">{tasks.filter((t) => t.completed).length} / {tasks.length} 完了</span>
             </div>
 
-            {Object.entries(TASK_CATEGORIES).map(([catKey, catCfg]) => {
-              const catTasks = tasks.filter((t) => t.category === catKey);
-              if (!catTasks.length) return null;
-              return (
-                <div key={catKey} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-                  <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
-                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${catCfg.badge}`}>{catCfg.label}</span>
-                    <div className="flex items-center gap-2">
-                      {catKey === 'billing' && (
-                        <button type="button" onClick={handleAddStatementTask} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-[11px] font-medium transition">
-                          <Plus className="w-3 h-3" />計算書を追加
-                        </button>
-                      )}
-                      <span className="text-[11px] text-slate-400">{catTasks.filter((t) => t.completed).length}/{catTasks.length}</span>
-                    </div>
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {catTasks.map((task) => {
+            {TASK_CATEGORIES.map((cat) => {
+  const catTasks = tasks.filter(
+    (t) => t.category === cat.id || t.category === cat.label
+  );
+  return (
+    <div key={cat.id} className="rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <span className="text-xs font-bold text-slate-700">{cat.label}</span>
+        <div className="flex items-center gap-2">
+          {cat.id === 'billing' && (
+            <button
+              type="button"
+              onClick={handleAddStatement}
+              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700"
+            >
+              <Plus className="w-3 h-3" />計算書を追加
+            </button>
+          )}
+          <span className="text-[11px] text-slate-400">
+            {catTasks.filter((t) => t.completed).length}/{catTasks.length}
+          </span>
+        </div>
+      </div>
+      <div className="divide-y divide-slate-100">
+        {catTasks.map((task) => {
+
                       const statementRow = isStatementTask(task);
                       const overdueUnpaid = statementRow && isTaskOverdueUnpaid(task);
                       return (
