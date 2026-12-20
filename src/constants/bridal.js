@@ -166,3 +166,11 @@ export const getOverdueStatements = (wedding) => {
 
 export const hasOverdueUnpaidStatement = (wedding) => getOverdueStatements(wedding).length > 0;
 
+export const TASK_CATEGORIES = [
+  { id: 'arrangement', label: '手配・進行' },
+  { id: 'billing', label: 'お会計・計算書' },
+  { id: 'customer', label: 'お客様対応' },
+  { id: 'costume', label: '衣装' },
+  { id: 'delivery', label: '搬入・郵送' },
+  { id: 'other', label: 'その他' },
+];
