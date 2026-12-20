@@ -1,20 +1,11 @@
-export const TASK_CATEGORIES = {
-  arrangement: { label: '手配・書類基本', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
-  billing: { label: 'お会計・計算書', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
-  customer: { label: 'お客様対応', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-  costume: { label: '衣裳関係', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
-  delivery: { label: '搬入/郵送関係', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  other: { label: 'その他業務', badge: 'bg-slate-100 text-slate-700 border-slate-200' }
-};
-
-export const createDefaultTasks = () => [
+ export const createDefaultTasks = () => [
   { id: 'hair_makeup', category: 'arrangement', label: 'ヘアメイク', completed: false, statusMode: 'confirmation', confirmationState: '未確定', note: '', placeholder: '名前を入力' },
   { id: 'sunsu_dispatch', category: 'arrangement', label: 'すんす出張', completed: false, statusMode: 'confirmation', confirmationState: '未確定', note: '', placeholder: '備考・メモ' },
   { id: 'family_rental', category: 'arrangement', label: '親族レンタル', completed: false, statusMode: 'family', confirmationState: '未確定', note: '', placeholder: '新郎家 何人 / 新婦家 何人' },
   { id: 'family_hair', category: 'arrangement', label: '親族ヘアメイク', completed: false, statusMode: 'family', confirmationState: '未確定', note: '', placeholder: '新郎家 何人 / 新婦家 何人' },
   { id: 'staff_in_charge', category: 'arrangement', label: '担当', completed: false, statusMode: 'confirmation', confirmationState: '未確定', note: '', placeholder: '名前を入力' },
-  { id: 'estimate_issue', category: 'arrangement', label: '見積書発行', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '発行日・メモ' },
-  { id: 'statement_issue', category: 'billing', label: '計算書', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '発行回・期日メモ' },
+  { id: 'estimate_issue', category: 'billing', label: '見積書発行', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '発行日・メモ' },
+  { id: 'statement_issue', category: 'billing', label: '計算書発行', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '発行回・期日メモ' },
   { id: 'payment_confirm', category: 'billing', label: '入金確認', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '着金日・メモ' },
   { id: 'cust_day_schedule', category: 'customer', label: '当日スケジュール(会場 等)', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '共有・確認メモ' },
   { id: 'cust_program', category: 'customer', label: '式、宴進行表(会場 等)', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '受領・確認メモ' },
@@ -26,6 +17,7 @@ export const createDefaultTasks = () => [
   { id: 'other_venue_tel', category: 'other', label: '会場担当者へTEL', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '通話内容・担当者' },
   { id: 'other_hair_doc_send', category: 'other', label: '当日ヘアメイクへ書類送付', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '送付方法・日付' }
 ];
+
 
 export const STATUS_CONFIG = {
   in_progress: { label: '進行中', bg: 'bg-stone-100', text: 'text-stone-700', border: 'border-stone-200', dot: 'bg-stone-500' },
