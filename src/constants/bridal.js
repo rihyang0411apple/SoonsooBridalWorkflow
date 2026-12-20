@@ -164,4 +164,5 @@ export const getOverdueStatements = (wedding) => {
   return [...overdueTasks, ...overdueLegacy];
 };
 
-export const hasOverdueUnpaidStatement = (wedding) => getOverdueStatements(wedding).length > 
+export const hasOverdueUnpaidStatement = (wedding) => getOverdueStatements(wedding).length > 0;
+
