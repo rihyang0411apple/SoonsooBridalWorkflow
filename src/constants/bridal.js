@@ -1,4 +1,4 @@
- export const createDefaultTasks = () => [
+export const createDefaultTasks = () => [
   { id: 'hair_makeup', category: 'arrangement', label: 'ヘアメイク', completed: false, statusMode: 'confirmation', confirmationState: '未確定', note: '', placeholder: '名前を入力' },
   { id: 'sunsu_dispatch', category: 'arrangement', label: 'すんす出張', completed: false, statusMode: 'confirmation', confirmationState: '未確定', note: '', placeholder: '備考・メモ' },
   { id: 'family_rental', category: 'arrangement', label: '親族レンタル', completed: false, statusMode: 'family', confirmationState: '未確定', note: '', placeholder: '新郎家 何人 / 新婦家 何人' },
@@ -17,6 +17,7 @@
   { id: 'other_venue_tel', category: 'other', label: '会場担当者へTEL', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '通話内容・担当者' },
   { id: 'other_hair_doc_send', category: 'other', label: '当日ヘアメイクへ書類送付', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '送付方法・日付' }
 ];
+
 
 
 export const STATUS_CONFIG = {
