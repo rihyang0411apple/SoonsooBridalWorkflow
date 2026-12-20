@@ -194,7 +194,7 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
           {cat.id === 'billing' && (
             <button
               type="button"
-              onClick={handleAddStatement}
+              
               className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700"
             >
               <Plus className="w-3 h-3" />計算書を追加
