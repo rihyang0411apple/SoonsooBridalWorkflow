@@ -44,7 +44,19 @@ const cloneWedding = (w) => {
   }
   return JSON.parse(JSON.stringify(w));
 };
+const COSTUME_SCENES = ['', '式', '披露宴', '撮影', 'お色直し'];
+const COSTUME_TYPES = ['古典', '唐衣', 'チョゴリ', 'その他'];
 
+const normalizeCostumeInfo = (costumeInfo) => {
+  if (!costumeInfo || typeof costumeInfo !== 'object') {
+    return { groomItems: [], brideItems: [], note: '' };
+  }
+  return {
+    groomItems: Array.isArray(costumeInfo.groomItems) ? costumeInfo.groomItems : [],
+    brideItems: Array.isArray(costumeInfo.brideItems) ? costumeInfo.brideItems : [],
+    note: costumeInfo.note || ''
+  };
+};
 export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDelete }) {
   const [draftWedding, setDraftWedding] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
