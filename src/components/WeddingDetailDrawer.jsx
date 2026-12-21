@@ -676,4 +676,21 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
           <button
             type="button"
             onClick={handleCancel}
-            disabled
+           disabled={isSaving}
+            className="px-4 py-2.5 rounded-xl text-sm font-medium text-stone-600 bg-white border border-stone-300 hover:bg-stone-100 disabled:opacity-60 transition"
+          >
+            キャンセル
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving}
+            className="px-5 py-2.5 rounded-xl text-sm font-medium bg-stone-900 hover:bg-stone-800 text-white disabled:opacity-60 transition"
+          >
+            {isSaving ? '保存中...' : '保存'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
