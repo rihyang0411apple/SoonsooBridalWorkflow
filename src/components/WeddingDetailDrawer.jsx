@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -22,7 +22,6 @@ import {
   TASK_CATEGORIES
 } from '../constants/bridal';
 
-// TASK_CATEGORIES が配列でもオブジェクトでも扱えるように正規化
 const normalizeCategories = (categories) => {
   if (Array.isArray(categories)) {
     return categories.map((cat) => ({
@@ -38,17 +37,40 @@ const normalizeCategories = (categories) => {
   }));
 };
 
+const cloneWedding = (w) => {
+  if (!w) return null;
+  if (typeof structuredClone === 'function') {
+    return structuredClone(w);
+  }
+  return JSON.parse(JSON.stringify(w));
+};
+
 export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDelete }) {
+  const [draftWedding, setDraftWedding] = useState(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [newTaskLabel, setNewTaskLabel] = useState('');
   const [newTaskCategory, setNewTaskCategory] = useState('other');
   const [collapsedCategories, setCollapsedCategories] = useState({});
 
-  if (!wedding) return null;
+  useEffect(() => {
+    if (!wedding) {
+      setDraftWedding(null);
+      setIsDirty(false);
+      setCommentText('');
+      return;
+    }
+    setDraftWedding(cloneWedding(wedding));
+    setIsDirty(false);
+    setCommentText('');
+  }, [wedding?.id]);
+
+  if (!wedding || !draftWedding) return null;
 
   const categories = normalizeCategories(TASK_CATEGORIES);
 
-  const baseTasks = wedding.tasks || createDefaultTasks();
+  const baseTasks = draftWedding.tasks || createDefaultTasks();
   const tasks = [
     ...baseTasks,
     ...(!baseTasks.some((t) => t.id === 'statement_issue')
@@ -60,10 +82,39 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
   ];
 
   const progress = calculateProgress(tasks);
-  const currentStore = wedding.store || 'kobe';
+  const currentStore = draftWedding.store || 'kobe';
   const storeCfg = STORE_CONFIG[currentStore] || STORE_CONFIG.kobe;
 
-  const updateTasks = (nextTasks) => onUpdate(wedding.id, { tasks: nextTasks });
+  const updateDraft = (patch) => {
+    setDraftWedding((prev) => ({ ...prev, ...patch }));
+    setIsDirty(true);
+  };
+
+  const updateTasks = (nextTasks) => updateDraft({ tasks: nextTasks });
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const { id, createdAt, ...payload } = draftWedding;
+      await onUpdate(wedding.id, {
+        ...payload,
+        tasks
+      });
+      setIsDirty(false);
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    if (isDirty) {
+      const ok = window.confirm('編集内容は保存されませんが、閉じますか？');
+      if (!ok) return;
+    }
+    setIsDirty(false);
+    onClose();
+  };
 
   const toggleCategory = (catId) => {
     setCollapsedCategories((prev) => ({
@@ -171,10 +222,10 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
     ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(
       now.getMinutes()
     ).padStart(2, '0')}`;
-    onUpdate(wedding.id, {
+    updateDraft({
       comments: [
         { id: `c-${Date.now()}`, text: trimmed, createdAt: stamp },
-        ...(wedding.comments || [])
+        ...(draftWedding.comments || [])
       ]
     });
     setCommentText('');
@@ -183,9 +234,10 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/35 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden">
+        {/* ヘッダー */}
         <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between bg-[#FAF8F5]">
           <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${storeCfg.badge}`}
               >
@@ -193,11 +245,16 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
                 {storeCfg.label}
               </span>
               <span className="text-xs font-medium text-stone-500">
-                {wedding.weddingDate || '挙式日未設定'}
+                {draftWedding.weddingDate || '挙式日未設定'}
               </span>
+              {isDirty && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  未保存の変更あり
+                </span>
+              )}
             </div>
             <h2 className="text-lg font-medium text-stone-900 truncate">
-              {formatCoupleDisplay(wedding.groomName, wedding.brideName)}
+              {formatCoupleDisplay(draftWedding.groomName, draftWedding.brideName)}
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -211,14 +268,16 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCancel}
               className="p-2 rounded-xl text-stone-500 hover:bg-stone-200/70"
+              title="キャンセルして閉じる"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
+        {/* 本体スクロール */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <section className="bg-[#FAF8F5] rounded-2xl p-4 border border-stone-200/80 space-y-4">
             <div>
@@ -230,7 +289,7 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
                   <button
                     key={key}
                     type="button"
-                    onClick={() => onUpdate(wedding.id, { store: key })}
+                    onClick={() => updateDraft({ store: key })}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
                       currentStore === key ? cfg.badge : 'text-stone-500 hover:bg-stone-50'
                     }`}
@@ -255,8 +314,8 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
                   </label>
                   <input
                     type={type}
-                    value={wedding[field] || ''}
-                    onChange={(e) => onUpdate(wedding.id, { [field]: e.target.value })}
+                    value={draftWedding[field] || ''}
+                    onChange={(e) => updateDraft({ [field]: e.target.value })}
                     placeholder={ph}
                     className={`w-full max-w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-stone-900 ${
                       type === 'date' ? 'block appearance-none' : ''
@@ -272,10 +331,10 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
                   <button
                     key={key}
                     type="button"
-                    onClick={() => onUpdate(wedding.id, { status: key })}
+                    onClick={() => updateDraft({ status: key })}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                      wedding.status === key
-                        ? `${cfg.bg} ${cfg.text} ${cfg.border}`
+                      draftWedding.status === key
+                        ? `${cfg.bg} ${cfg.text}${cfg.border}`
                         : 'bg-white text-stone-500 border-stone-200 hover:bg-stone-100'
                     }`}
                   >
@@ -294,8 +353,8 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
               </label>
               <textarea
                 rows={2}
-                value={wedding.memo || ''}
-                onChange={(e) => onUpdate(wedding.id, { memo: e.target.value })}
+                value={draftWedding.memo || ''}
+                onChange={(e) => updateDraft({ memo: e.target.value })}
                 placeholder="注意点や確認事項を記入..."
                 className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-sm"
               />
@@ -313,14 +372,14 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
                 <button
                   key={field}
                   type="button"
-                  onClick={() => onUpdate(wedding.id, { [field]: !wedding[field] })}
+                  onClick={() => updateDraft({ [field]: !draftWedding[field] })}
                   className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition inline-flex items-center gap-1.5 ${
-                    wedding[field]
+                    draftWedding[field]
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : 'bg-white text-stone-500 border-stone-200 hover:bg-stone-50'
                   }`}
                 >
-                  {wedding[field] ? (
+                  {draftWedding[field] ? (
                     <CheckCircle2 className="w-3.5 h-3.5" />
                   ) : (
                     <Circle className="w-3.5 h-3.5" />
@@ -595,10 +654,10 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
               </button>
             </form>
             <div className="space-y-2">
-              {(wedding.comments || []).length === 0 ? (
+              {(draftWedding.comments || []).length === 0 ? (
                 <p className="text-xs text-slate-400 py-3">申し送り履歴はまだありません。</p>
               ) : (
-                (wedding.comments || []).map((c) => (
+                (draftWedding.comments || []).map((c) => (
                   <div
                     key={c.id}
                     className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1"
@@ -611,7 +670,10 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
             </div>
           </section>
         </div>
-      </div>
-    </div>
-  );
-}
+
+        {/* フッター（キャンセル・保存ボタン） */}
+        <div className="px-6 py-4 border-t border-stone-200 bg-[#FAF8F5] flex items-center justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled
