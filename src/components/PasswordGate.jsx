@@ -28,7 +28,7 @@ export default function PasswordGate({ onUnlock }) {
           <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-700 border border-rose-200/70 flex items-center justify-center mx-auto">
             <Lock className="w-5 h-5" />
           </div>
-          <h1 className="text-lg font-medium text-stone-900 tracking-wide">Bridal Workflow</h1>
+          <h1 className="text-lg font-medium text-stone-900 tracking-wide">Soonsoo Bridal Workflow</h1>
           <p className="text-xs text-stone-500">スタッフ用パスワードを入力してください</p>
         </div>
 
