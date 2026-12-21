@@ -52,7 +52,13 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
   const [commentText, setCommentText] = useState('');
   const [newTaskLabel, setNewTaskLabel] = useState('');
   const [newTaskCategory, setNewTaskCategory] = useState('other');
-  const [collapsedCategories, setCollapsedCategories] = useState({});
+  const [collapsedCategories, setCollapsedCategories] = useState(() => {
+  const initial = {};
+  normalizeCategories(TASK_CATEGORIES).forEach((cat) => {
+    initial[cat.id] = true;
+  });
+  return initial;
+});
 
   useEffect(() => {
     if (!wedding) {
