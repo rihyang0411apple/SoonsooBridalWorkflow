@@ -41,6 +41,30 @@ function AccordionCard({ title, badge, isOpen, onToggle, children }) {
   );
 }
 
+function SegmentedTabs({ value, onChange, options }) {
+  return (
+    <div className="inline-flex rounded-lg bg-stone-100 p-0.5 border border-stone-200 shrink-0">
+      {options.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+              active
+                ? 'bg-white text-slate-900 shadow-2xs border border-stone-200'
+                : 'text-stone-500 hover:text-stone-800'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function DrawerAccordionSections({
   costumeInfo,
   onUpdateCostumeInfo,
@@ -49,12 +73,10 @@ export default function DrawerAccordionSections({
 }) {
   const [openSections, setOpenSections] = useState({
     costume: false,
-    schedule: false,
-    delivery: false,
-    billing: false,
-    guests: false,
     arrangements: false,
-    infoSharing: false
+    guests: false,
+    billing: false,
+    rehearsal: false
   });
 
   const toggleSection = (key) =>
@@ -158,14 +180,50 @@ export default function DrawerAccordionSections({
     );
   };
 
-  const billingItems = sections.billing?.statementItems || [];
-  const billingTotal = billingItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const rehearsalDocs = sections.rehearsalDocs || [];
-  const venueLogs = sections.infoSharing?.venueLogs || [];
+  const rental = sections.guests?.rental || {
+    groomCount: 0,
+    groomNames: [],
+    brideCount: 0,
+    brideNames: []
+  };
+  const hairMakeup = sections.guests?.hairMakeup || {
+    groomCount: 0,
+    brideCount: 0
+  };
+  const statements = sections.billing?.statements || [];
+  const rehearsal = sections.rehearsal || { date: '', docStatus: 'undone' };
+
+  const handleRentalCountChange = (countKey, namesKey, rawValue) => {
+    const nextCount = Math.max(0, Number(rawValue) || 0);
+    onUpdateSections((prev) => {
+      const currentRental = prev.guests?.rental || {};
+      const currentNames = Array.isArray(currentRental[namesKey])
+        ? currentRental[namesKey]
+        : [];
+      const nextNames =
+        currentNames.length >= nextCount
+          ? currentNames.slice(0, nextCount)
+          : [
+              ...currentNames,
+              ...Array.from({ length: nextCount - currentNames.length }, () => '')
+            ];
+      return {
+        ...prev,
+        guests: {
+          ...prev.guests,
+          rental: {
+            ...currentRental,
+            [countKey]: nextCount,
+            [namesKey]: nextNames
+          }
+        }
+      };
+    });
+  };
 
   return (
     <div className="space-y-3">
-      {/* 1. 衣裳 + リハーサル書類 */}
+      {/* 1. 衣裳（いまのまま） */}
       <AccordionCard
         title="衣裳"
         badge={`新郎${costumeInfo.groomItems.length} / 新婦${costumeInfo.brideItems.length}`}
@@ -176,7 +234,6 @@ export default function DrawerAccordionSections({
           {renderCostumeSide('groomItems', '新郎衣裳')}
           {renderCostumeSide('brideItems', '新婦衣裳')}
         </div>
-
         <div>
           <label className="block text-[11px] font-semibold text-slate-500 mb-1">
             全体メモ（返却日・小物・移動など）
@@ -189,541 +246,16 @@ export default function DrawerAccordionSections({
             className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
           />
         </div>
-
-        <div className="bg-white rounded-xl p-3 border border-stone-200 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-800">リハーサル書類</span>
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  rehearsalDocs: [
-                    ...(prev.rehearsalDocs || []),
-                    { id: uid('doc'), title: '', url: '', note: '' }
-                  ]
-                }))
-              }
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-[#FAF8F5] hover:bg-stone-100 text-[11px] font-medium text-stone-700"
-            >
-              <Plus className="w-3 h-3" />
-              書類を追加
-            </button>
-          </div>
-
-          {rehearsalDocs.length === 0 ? (
-            <p className="text-[11px] text-stone-400">
-              無課金運用のためリンクURL・メモで追加できます
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {rehearsalDocs.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="p-2.5 rounded-lg bg-[#FAF8F5] border border-stone-200 space-y-1.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={doc.title || ''}
-                      onChange={(e) =>
-                        onUpdateSections((prev) => ({
-                          ...prev,
-                          rehearsalDocs: (prev.rehearsalDocs || []).map((d) =>
-                            d.id === doc.id ? { ...d, title: e.target.value } : d
-                          )
-                        }))
-                      }
-                      placeholder="書類名（例：リハーサル指示書）"
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSections((prev) => ({
-                          ...prev,
-                          rehearsalDocs: (prev.rehearsalDocs || []).filter((d) => d.id !== doc.id)
-                        }))
-                      }
-                      className="text-[11px] text-rose-600 hover:underline shrink-0"
-                    >
-                      削除
-                    </button>
-                  </div>
-                  <input
-                    type="url"
-                    value={doc.url || ''}
-                    onChange={(e) =>
-                      onUpdateSections((prev) => ({
-                        ...prev,
-                        rehearsalDocs: (prev.rehearsalDocs || []).map((d) =>
-                          d.id === doc.id ? { ...d, url: e.target.value } : d
-                        )
-                      }))
-                    }
-                    placeholder="リンクURL（任意）"
-                    className="w-full px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={doc.note || ''}
-                    onChange={(e) =>
-                      onUpdateSections((prev) => ({
-                        ...prev,
-                        rehearsalDocs: (prev.rehearsalDocs || []).map((d) =>
-                          d.id === doc.id ? { ...d, note: e.target.value } : d
-                        )
-                      }))
-                    }
-                    placeholder="メモ"
-                    className="w-full px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-xs"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </AccordionCard>
 
-      {/* 2. スケジュール */}
-      <AccordionCard
-        title="スケジュール"
-        isOpen={openSections.schedule}
-        onToggle={() => toggleSection('schedule')}
-      >
-        <textarea
-          rows={4}
-          value={sections.scheduleNote || ''}
-          onChange={(e) =>
-            onUpdateSections((prev) => ({ ...prev, scheduleNote: e.target.value }))
-          }
-          placeholder="お客様対応・進行スケジュール"
-          className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
-        />
-      </AccordionCard>
-
-      {/* 3. 搬入・郵送 */}
-      <AccordionCard
-        title="搬入・郵送"
-        badge={sections.delivery?.method || null}
-        isOpen={openSections.delivery}
-        onToggle={() => toggleSection('delivery')}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <input
-            type="text"
-            value={sections.delivery?.method || ''}
-            onChange={(e) =>
-              onUpdateSections((prev) => ({
-                ...prev,
-                delivery: { ...prev.delivery, method: e.target.value }
-              }))
-            }
-            placeholder="搬入・郵送手配（例：宅急便 / 会場搬入）"
-            className="px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
-          />
-          <input
-            type="text"
-            value={sections.delivery?.destination || ''}
-            onChange={(e) =>
-              onUpdateSections((prev) => ({
-                ...prev,
-                delivery: { ...prev.delivery, destination: e.target.value }
-              }))
-            }
-            placeholder="送り先・搬入先"
-            className="px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
-          />
-          <label className="text-[11px] text-slate-600 space-y-1">
-            <span>発送日</span>
-            <input
-              type="date"
-              value={sections.delivery?.shipDate || ''}
-              onChange={(e) =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  delivery: { ...prev.delivery, shipDate: e.target.value }
-                }))
-              }
-              className="w-full px-3 py-1.5 rounded-xl border border-stone-300 bg-white text-xs"
-            />
-          </label>
-          <label className="text-[11px] text-slate-600 space-y-1">
-            <span>到着・搬入予定日</span>
-            <input
-              type="date"
-              value={sections.delivery?.arriveDate || ''}
-              onChange={(e) =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  delivery: { ...prev.delivery, arriveDate: e.target.value }
-                }))
-              }
-              className="w-full px-3 py-1.5 rounded-xl border border-stone-300 bg-white text-xs"
-            />
-          </label>
-        </div>
-        <textarea
-          rows={2}
-          value={sections.delivery?.note || ''}
-          onChange={(e) =>
-            onUpdateSections((prev) => ({
-              ...prev,
-              delivery: { ...prev.delivery, note: e.target.value }
-            }))
-          }
-          placeholder="伝票番号・搬入メモ"
-          className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
-        />
-      </AccordionCard>
-
-      {/* 4. 請求関係 */}
-      <AccordionCard
-        title="請求関係"
-        badge={sections.billing?.paid ? '入金済' : '未入金'}
-        isOpen={openSections.billing}
-        onToggle={() => toggleSection('billing')}
-      >
-        <div className="flex flex-wrap items-center gap-4 p-2.5 rounded-xl bg-white border border-stone-200">
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
-            <input
-              type="checkbox"
-              checked={Boolean(sections.billing?.estimateDone)}
-              onChange={(e) =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  billing: { ...prev.billing, estimateDone: e.target.checked }
-                }))
-              }
-            />
-            見積書
-          </label>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
-            <input
-              type="checkbox"
-              checked={Boolean(sections.billing?.paid)}
-              onChange={(e) =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  billing: { ...prev.billing, paid: e.target.checked }
-                }))
-              }
-            />
-            入金（済）
-          </label>
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700 ml-auto">
-            <span>期日</span>
-            <input
-              type="date"
-              value={sections.billing?.dueDate || ''}
-              onChange={(e) =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  billing: { ...prev.billing, dueDate: e.target.value }
-                }))
-              }
-              className="px-2 py-1 rounded-lg border border-stone-300 text-xs"
-            />
-          </label>
-        </div>
-
-        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-800">
-              計算書（合計 ¥{billingTotal.toLocaleString()}）
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  billing: {
-                    ...prev.billing,
-                    statementItems: [
-                      ...(prev.billing?.statementItems || []),
-                      { id: uid('stmt'), label: '', amount: '', note: '' }
-                    ]
-                  }
-                }))
-              }
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-[#FAF8F5] hover:bg-stone-100 text-[11px] font-medium text-stone-700"
-            >
-              <Plus className="w-3 h-3" />
-              明細を追加
-            </button>
-          </div>
-
-          {billingItems.map((item) => (
-            <div key={item.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-              <input
-                type="text"
-                value={item.label || ''}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    billing: {
-                      ...prev.billing,
-                      statementItems: (prev.billing?.statementItems || []).map((row) =>
-                        row.id === item.id ? { ...row, label: e.target.value } : row
-                      )
-                    }
-                  }))
-                }
-                placeholder="項目名"
-                className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs"
-              />
-              <input
-                type="number"
-                value={item.amount ?? ''}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    billing: {
-                      ...prev.billing,
-                      statementItems: (prev.billing?.statementItems || []).map((row) =>
-                        row.id === item.id ? { ...row, amount: e.target.value } : row
-                      )
-                    }
-                  }))
-                }
-                placeholder="金額"
-                className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs"
-              />
-              <input
-                type="text"
-                value={item.note || ''}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    billing: {
-                      ...prev.billing,
-                      statementItems: (prev.billing?.statementItems || []).map((row) =>
-                        row.id === item.id ? { ...row, note: e.target.value } : row
-                      )
-                    }
-                  }))
-                }
-                placeholder="メモ"
-                className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    billing: {
-                      ...prev.billing,
-                      statementItems: (prev.billing?.statementItems || []).filter(
-                        (row) => row.id !== item.id
-                      )
-                    }
-                  }))
-                }
-                className="sm:col-span-1 text-[11px] text-rose-600 hover:underline text-right"
-              >
-                削除
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <textarea
-          rows={2}
-          value={sections.billing?.note || ''}
-          onChange={(e) =>
-            onUpdateSections((prev) => ({
-              ...prev,
-              billing: { ...prev.billing, note: e.target.value }
-            }))
-          }
-          placeholder="請求メモ（自由入力）"
-          className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
-        />
-      </AccordionCard>
-
-      {/* 5. 参列者対応 */}
-      <AccordionCard
-        title="参列者対応"
-        isOpen={openSections.guests}
-        onToggle={() => toggleSection('guests')}
-      >
-        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-3">
-          <div className="text-xs font-bold text-slate-800">参列レンタル</div>
-          {[
-            ['groom', '新郎家', 'groomCount', 'groomNames'],
-            ['bride', '新婦家', 'brideCount', 'brideNames']
-          ].map(([sideKey, label, countKey, namesKey]) => {
-            const names = sections.guests?.rental?.[namesKey] || [];
-            return (
-              <div
-                key={sideKey}
-                className="space-y-2 p-2.5 rounded-lg bg-[#FAF8F5] border border-stone-200"
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
-                    <span>{label}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={sections.guests?.rental?.[countKey] ?? 0}
-                      onChange={(e) =>
-                        onUpdateSections((prev) => ({
-                          ...prev,
-                          guests: {
-                            ...prev.guests,
-                            rental: {
-                              ...prev.guests.rental,
-                              [countKey]: Number(e.target.value) || 0
-                            }
-                          }
-                        }))
-                      }
-                      className="w-16 px-2 py-1 rounded-lg border border-stone-300 bg-white text-xs"
-                    />
-                    <span>人</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSections((prev) => ({
-                        ...prev,
-                        guests: {
-                          ...prev.guests,
-                          rental: {
-                            ...prev.guests.rental,
-                            [namesKey]: [...(prev.guests.rental?.[namesKey] || []), '']
-                          }
-                        }
-                      }))
-                    }
-                    className="px-2 py-1 rounded-lg border border-stone-300 bg-white text-[11px] text-stone-700"
-                  >
-                    + 名前を追加
-                  </button>
-                </div>
-                {names.map((name, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) =>
-                        onUpdateSections((prev) => ({
-                          ...prev,
-                          guests: {
-                            ...prev.guests,
-                            rental: {
-                              ...prev.guests.rental,
-                              [namesKey]: (prev.guests.rental?.[namesKey] || []).map((n, i) =>
-                                i === idx ? e.target.value : n
-                              )
-                            }
-                          }
-                        }))
-                      }
-                      placeholder={`${label} 参列者名`}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSections((prev) => ({
-                          ...prev,
-                          guests: {
-                            ...prev.guests,
-                            rental: {
-                              ...prev.guests.rental,
-                              [namesKey]: (prev.guests.rental?.[namesKey] || []).filter(
-                                (_, i) => i !== idx
-                              )
-                            }
-                          }
-                        }))
-                      }
-                      className="text-[11px] text-rose-600 hover:underline"
-                    >
-                      削除
-                    </button>
-                  </div>
-                ))}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-2">
-          <div className="text-xs font-bold text-slate-800">参列ヘアメイク</div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className="text-xs text-slate-700 flex items-center gap-2">
-              <span>新郎家</span>
-              <input
-                type="number"
-                min={0}
-                value={sections.guests?.hairMakeup?.groomCount ?? 0}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    guests: {
-                      ...prev.guests,
-                      hairMakeup: {
-                        ...prev.guests.hairMakeup,
-                        groomCount: Number(e.target.value) || 0
-                      }
-                    }
-                  }))
-                }
-                className="w-16 px-2 py-1 rounded-lg border border-stone-300 text-xs"
-              />
-              <span>人</span>
-            </label>
-            <label className="text-xs text-slate-700 flex items-center gap-2">
-              <span>新婦家</span>
-              <input
-                type="number"
-                min={0}
-                value={sections.guests?.hairMakeup?.brideCount ?? 0}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    guests: {
-                      ...prev.guests,
-                      hairMakeup: {
-                        ...prev.guests.hairMakeup,
-                        brideCount: Number(e.target.value) || 0
-                      }
-                    }
-                  }))
-                }
-                className="w-16 px-2 py-1 rounded-lg border border-stone-300 text-xs"
-              />
-              <span>人</span>
-            </label>
-          </div>
-          <input
-            type="text"
-            value={sections.guests?.hairMakeup?.note || ''}
-            onChange={(e) =>
-              onUpdateSections((prev) => ({
-                ...prev,
-                guests: {
-                  ...prev.guests,
-                  hairMakeup: { ...prev.guests.hairMakeup, note: e.target.value }
-                }
-              }))
-            }
-            placeholder="参列ヘアメイクメモ（名前・時間など）"
-            className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs"
-          />
-        </div>
-      </AccordionCard>
-
-      {/* 6. 手配 */}
+      {/* 2. 手配 */}
       <AccordionCard
         title="手配"
         isOpen={openSections.arrangements}
         onToggle={() => toggleSection('arrangements')}
       >
         {[
-          ['staff', 'すんすスタッフ'],
+          ['soonsuStaff', '出張すんすスタッフ'],
           ['mainHairMakeup', 'メインヘアメイク'],
           ['familyHairMakeup', '親族ヘアメイク'],
           ['other', 'その他']
@@ -746,149 +278,305 @@ export default function DrawerAccordionSections({
         ))}
       </AccordionCard>
 
-      {/* 7. 情報共有 */}
+      {/* 3. 参列者対応 */}
       <AccordionCard
-        title="情報共有"
-        badge={`TEL ${venueLogs.length}件`}
-        isOpen={openSections.infoSharing}
-        onToggle={() => toggleSection('infoSharing')}
+        title="参列者対応"
+        badge={`レンタル ${Number(rental.groomCount || 0) + Number(rental.brideCount || 0)}名`}
+        isOpen={openSections.guests}
+        onToggle={() => toggleSection('guests')}
       >
-        {[
-          ['toCouple', '新郎新婦へ送付'],
-          ['toGuests', '参列者へ送付'],
-          ['toHairMakeup', 'ヘアメイクスタッフへ送付']
-        ].map(([key, label]) => {
-          const row = sections.infoSharing?.[key] || { done: false, date: '', note: '' };
-          return (
-            <div key={key} className="p-2.5 rounded-xl bg-white border border-stone-200 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-3">
+          <div className="text-xs font-bold text-slate-800">参列レンタル</div>
+          {[
+            ['新郎家', 'groomCount', 'groomNames'],
+            ['新婦家', 'brideCount', 'brideNames']
+          ].map(([label, countKey, namesKey]) => {
+            const count = Number(rental[countKey] || 0);
+            const names = Array.from({ length: count }, (_, idx) => rental[namesKey]?.[idx] || '');
+            return (
+              <div
+                key={countKey}
+                className="space-y-2 p-2.5 rounded-lg bg-[#FAF8F5] border border-stone-200"
+              >
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <span>{label}</span>
                   <input
-                    type="checkbox"
-                    checked={Boolean(row.done)}
-                    onChange={(e) =>
-                      onUpdateSections((prev) => ({
-                        ...prev,
-                        infoSharing: {
-                          ...prev.infoSharing,
-                          [key]: { ...row, done: e.target.checked }
-                        }
-                      }))
-                    }
+                    type="number"
+                    min={0}
+                    value={count}
+                    onChange={(e) => handleRentalCountChange(countKey, namesKey, e.target.value)}
+                    className="w-16 px-2 py-1 rounded-lg border border-stone-300 bg-white text-xs"
                   />
-                  {label}
+                  <span>人</span>
                 </label>
+
+                {count > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {names.map((name, idx) => (
+                      <input
+                        key={idx}
+                        type="text"
+                        value={name}
+                        onChange={(e) =>
+                          onUpdateSections((prev) => {
+                            const curRental = prev.guests?.rental || {};
+                            const curNames = Array.from({ length: count }, (_, i) =>
+                              curRental[namesKey]?.[i] || ''
+                            );
+                            curNames[idx] = e.target.value;
+                            return {
+                              ...prev,
+                              guests: {
+                                ...prev.guests,
+                                rental: {
+                                  ...curRental,
+                                  [namesKey]: curNames
+                                }
+                              }
+                            };
+                          })
+                        }
+                        placeholder={`${label} ${idx + 1}人目のお名前`}
+                        className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-2">
+          <div className="text-xs font-bold text-slate-800">参列ヘアメイク</div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              ['新郎家', 'groomCount'],
+              ['新婦家', 'brideCount']
+            ].map(([label, key]) => (
+              <label key={key} className="text-xs text-slate-700 flex items-center gap-2">
+                <span>{label}</span>
                 <input
-                  type="date"
-                  value={row.date || ''}
+                  type="number"
+                  min={0}
+                  value={hairMakeup[key] ?? 0}
                   onChange={(e) =>
                     onUpdateSections((prev) => ({
                       ...prev,
-                      infoSharing: {
-                        ...prev.infoSharing,
-                        [key]: { ...row, date: e.target.value }
+                      guests: {
+                        ...prev.guests,
+                        hairMakeup: {
+                          ...prev.guests?.hairMakeup,
+                          [key]: Math.max(0, Number(e.target.value) || 0)
+                        }
                       }
                     }))
                   }
-                  className="px-2 py-1 rounded-lg border border-stone-300 text-xs"
+                  className="w-16 px-2 py-1 rounded-lg border border-stone-300 text-xs"
                 />
-              </div>
-              <input
-                type="text"
-                value={row.note || ''}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    infoSharing: {
-                      ...prev.infoSharing,
-                      [key]: { ...row, note: e.target.value }
-                    }
-                  }))
-                }
-                placeholder="送付方法・メモ"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs"
-              />
-            </div>
-          );
-        })}
+                <span>人</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </AccordionCard>
+
+      {/* 4. 請求関係 */}
+      <AccordionCard
+        title="請求関係"
+        badge={`計算書 ${statements.length}件`}
+        isOpen={openSections.billing}
+        onToggle={() => toggleSection('billing')}
+      >
+        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-2">
+          <div className="text-xs font-bold text-slate-800">見積書</div>
+          <textarea
+            rows={2}
+            value={sections.billing?.estimateNote || ''}
+            onChange={(e) =>
+              onUpdateSections((prev) => ({
+                ...prev,
+                billing: { ...prev.billing, estimateNote: e.target.value }
+              }))
+            }
+            placeholder="見積書メモ（自由記入）"
+            className="w-full px-3 py-2 rounded-lg border border-stone-300 text-xs"
+          />
+        </div>
 
         <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-800">会場担当とTEL</span>
+            <span className="text-xs font-bold text-slate-800">計算書</span>
             <button
               type="button"
               onClick={() =>
                 onUpdateSections((prev) => ({
                   ...prev,
-                  infoSharing: {
-                    ...prev.infoSharing,
-                    venueLogs: [
-                      ...(prev.infoSharing?.venueLogs || []),
-                      { id: uid('tel'), date: '', note: '' }
+                  billing: {
+                    ...prev.billing,
+                    statements: [
+                      ...(prev.billing?.statements || []),
+                      { id: uid('stmt'), note: '', dueDate: '', paymentStatus: 'unpaid' }
                     ]
                   }
                 }))
               }
-              className="px-2.5 py-1 rounded-lg border border-stone-300 bg-[#FAF8F5] hover:bg-stone-100 text-[11px] font-medium text-stone-700"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-[#FAF8F5] hover:bg-stone-100 text-[11px] font-medium text-stone-700"
             >
-              + 履歴を追加
+              <Plus className="w-3 h-3" />
+              計算書を追加
             </button>
           </div>
 
-          {venueLogs.map((log) => (
-            <div key={log.id} className="flex items-center gap-2">
+          {statements.length === 0 ? (
+            <p className="text-[11px] text-stone-400">
+              「計算書を追加」からセットで追加できます
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {statements.map((stmt, idx) => (
+                <div
+                  key={stmt.id}
+                  className="p-2.5 rounded-lg bg-[#FAF8F5] border border-stone-200 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-semibold text-stone-600">
+                      計算書 {idx + 1}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <SegmentedTabs
+                        value={stmt.paymentStatus || 'unpaid'}
+                        onChange={(val) =>
+                          onUpdateSections((prev) => ({
+                            ...prev,
+                            billing: {
+                              ...prev.billing,
+                              statements: (prev.billing?.statements || []).map((row) =>
+                                row.id === stmt.id ? { ...row, paymentStatus: val } : row
+                              )
+                            }
+                          }))
+                        }
+                        options={[
+                          { value: 'unpaid', label: '未入金' },
+                          { value: 'paid', label: '入金済' }
+                        ]}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSections((prev) => ({
+                            ...prev,
+                            billing: {
+                              ...prev.billing,
+                              statements: (prev.billing?.statements || []).filter(
+                                (row) => row.id !== stmt.id
+                              )
+                            }
+                          }))
+                        }
+                        className="text-[11px] text-rose-600 hover:underline"
+                      >
+                        削除
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-stone-600 shrink-0">
+                      <span>期日</span>
+                      <input
+                        type="date"
+                        value={stmt.dueDate || ''}
+                        onChange={(e) =>
+                          onUpdateSections((prev) => ({
+                            ...prev,
+                            billing: {
+                              ...prev.billing,
+                              statements: (prev.billing?.statements || []).map((row) =>
+                                row.id === stmt.id ? { ...row, dueDate: e.target.value } : row
+                              )
+                            }
+                          }))
+                        }
+                        className="px-2 py-1 rounded-lg border border-stone-300 bg-white text-xs"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={stmt.note || ''}
+                      onChange={(e) =>
+                        onUpdateSections((prev) => ({
+                          ...prev,
+                          billing: {
+                            ...prev.billing,
+                            statements: (prev.billing?.statements || []).map((row) =>
+                              row.id === stmt.id ? { ...row, note: e.target.value } : row
+                            )
+                          }
+                        }))
+                      }
+                      placeholder="自由記入メモ（金額・送付内容など）"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </AccordionCard>
+
+      {/* 5. リハーサル */}
+      <AccordionCard
+        title="リハーサル"
+        badge={rehearsal.date ? rehearsal.date : '未定'}
+        isOpen={openSections.rehearsal}
+        onToggle={() => toggleSection('rehearsal')}
+      >
+        <div className="p-3 rounded-xl bg-white border border-stone-200 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+              <span>日程</span>
               <input
                 type="date"
-                value={log.date || ''}
+                value={rehearsal.date || ''}
                 onChange={(e) =>
                   onUpdateSections((prev) => ({
                     ...prev,
-                    infoSharing: {
-                      ...prev.infoSharing,
-                      venueLogs: (prev.infoSharing?.venueLogs || []).map((row) =>
-                        row.id === log.id ? { ...row, date: e.target.value } : row
-                      )
-                    }
+                    rehearsal: { ...prev.rehearsal, date: e.target.value }
                   }))
                 }
-                className="px-2 py-1.5 rounded-lg border border-stone-300 text-xs shrink-0"
+                className="px-2.5 py-1 rounded-lg border border-stone-300 text-xs"
               />
-              <input
-                type="text"
-                value={log.note || ''}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    infoSharing: {
-                      ...prev.infoSharing,
-                      venueLogs: (prev.infoSharing?.venueLogs || []).map((row) =>
-                        row.id === log.id ? { ...row, note: e.target.value } : row
-                      )
-                    }
-                  }))
-                }
-                placeholder="担当者・連絡内容"
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    infoSharing: {
-                      ...prev.infoSharing,
-                      venueLogs: (prev.infoSharing?.venueLogs || []).filter(
-                        (row) => row.id !== log.id
-                      )
-                    }
-                  }))
-                }
-                className="text-[11px] text-rose-600 hover:underline shrink-0"
-              >
-                削除
-              </button>
+            </label>
+            {!rehearsal.date && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-500">
+                未定
+              </span>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2 flex-wrap">
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-slate-800">衣裳書類貼り付け</div>
+              <div className="text-[11px] text-stone-400">
+                ファイル貼り付け機能は今後対応予定
+              </div>
             </div>
-          ))}
+            <SegmentedTabs
+              value={rehearsal.docStatus || 'undone'}
+              onChange={(val) =>
+                onUpdateSections((prev) => ({
+                  ...prev,
+                  rehearsal: { ...prev.rehearsal, docStatus: val }
+                }))
+              }
+              options={[
+                { value: 'undone', label: '未作成' },
+                { value: 'done', label: '作成済' }
+              ]}
+            />
+          </div>
         </div>
       </AccordionCard>
     </div>
