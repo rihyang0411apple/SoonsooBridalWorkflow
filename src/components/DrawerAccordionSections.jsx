@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  Plus,
+  X
+} from 'lucide-react';
 
 const COSTUME_SCENES = ['', '挙式', '披露宴①', '披露宴②', '披露宴③', '撮影', 'その他'];
 const COSTUME_TYPES = ['古典', '唐衣', 'チョゴリ', 'その他'];
@@ -69,14 +76,30 @@ export default function DrawerAccordionSections({
   costumeInfo,
   onUpdateCostumeInfo,
   sections,
-  onUpdateSections
+  onUpdateSections,
+  todoGroups = [],
+  tasks = [],
+  onToggleTask,
+  onTaskNoteChange,
+  onAddTask,
+  onRemoveTask
 }) {
   const [openSections, setOpenSections] = useState({
     costume: false,
     arrangements: false,
     guests: false,
     billing: false,
-    rehearsal: false
+    rehearsal: false,
+    schedule: false,
+    venue: false,
+    sharing: false,
+    remarks: false
+  });
+
+  const [newTaskInputs, setNewTaskInputs] = useState({
+    schedule: '',
+    venue: '',
+    sharing: ''
   });
 
   const toggleSection = (key) =>
@@ -221,9 +244,17 @@ export default function DrawerAccordionSections({
     });
   };
 
+  const handleAddGroupTask = (groupId) => {
+    const label = (newTaskInputs[groupId] || '').trim();
+    if (!label) return;
+    onAddTask(groupId, label);
+    setNewTaskInputs((prev) => ({ ...prev, [groupId]: '' }));
+    setOpenSections((prev) => ({ ...prev, [groupId]: true }));
+  };
+
   return (
     <div className="space-y-3">
-      {/* 1. 衣裳（いまのまま） */}
+      {/* 1. 衣裳 */}
       <AccordionCard
         title="衣裳"
         badge={`新郎${costumeInfo.groomItems.length} / 新婦${costumeInfo.brideItems.length}`}
@@ -578,6 +609,108 @@ export default function DrawerAccordionSections({
             />
           </div>
         </div>
+      </AccordionCard>
+
+      {/* 6〜8. TODO系（スケジュール / 会場 / 各所スケジュール共有） */}
+      {todoGroups.map((group) => {
+        const groupTasks = tasks.filter((t) => t.category === group.id);
+        const doneCount = groupTasks.filter((t) => t.completed).length;
+
+        return (
+          <AccordionCard
+            key={group.id}
+            title={group.label}
+            badge={`TODO ${doneCount}/${groupTasks.length}`}
+            isOpen={Boolean(openSections[group.id])}
+            onToggle={() => toggleSection(group.id)}
+          >
+            <div className="rounded-xl bg-white border border-stone-200 divide-y divide-stone-100 overflow-hidden">
+              {groupTasks.map((task) => (
+                <div key={task.id} className="px-3.5 py-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onToggleTask(task.id)}
+                      className="flex items-center gap-2 text-left min-w-0"
+                    >
+                      {task.completed ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-slate-300 shrink-0" />
+                      )}
+                      <span
+                        className={`text-xs font-medium ${
+                          task.completed ? 'line-through text-slate-400' : 'text-slate-800'
+                        }`}
+                      >
+                        {task.label}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveTask(task.id)}
+                      className="p-1 text-slate-300 hover:text-rose-500 shrink-0"
+                      title="削除"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 pl-6">
+                    <span className="text-xs font-bold text-slate-400">→</span>
+                    <input
+                      type="text"
+                      value={task.note || ''}
+                      onChange={(e) => onTaskNoteChange(task.id, e.target.value)}
+                      placeholder={task.placeholder || 'メモ'}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-300"
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <div className="px-3.5 py-2.5 bg-[#FAF8F5] flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newTaskInputs[group.id] || ''}
+                  onChange={(e) =>
+                    setNewTaskInputs((prev) => ({
+                      ...prev,
+                      [group.id]: e.target.value
+                    }))
+                  }
+                  placeholder={`${group.label}にTODOを追加`}
+                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleAddGroupTask(group.id)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  追加
+                </button>
+              </div>
+            </div>
+          </AccordionCard>
+        );
+      })}
+
+      {/* 9. 備考欄 */}
+      <AccordionCard
+        title="備考欄"
+        badge={sections.remarks?.trim() ? '入力あり' : null}
+        isOpen={openSections.remarks}
+        onToggle={() => toggleSection('remarks')}
+      >
+        <textarea
+          rows={3}
+          value={sections.remarks || ''}
+          onChange={(e) =>
+            onUpdateSections((prev) => ({ ...prev, remarks: e.target.value }))
+          }
+          placeholder="今後の共有・メモ用に残せます..."
+          className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
+        />
       </AccordionCard>
     </div>
   );
