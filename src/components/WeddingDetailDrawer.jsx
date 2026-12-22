@@ -5,44 +5,87 @@ import {
   ChevronDown,
   ChevronRight,
   Circle,
-  MessageSquare,
   Plus,
-  Send,
   Trash2,
   X
 } from 'lucide-react';
 import {
   calculateProgress,
-  createDefaultTasks,
   formatCoupleDisplay,
-  isStatementTask,
-  isTaskOverdueUnpaid,
   STATUS_CONFIG,
-  STORE_CONFIG,
-  TASK_CATEGORIES
+  STORE_CONFIG
 } from '../constants/bridal';
 import DrawerAccordionSections from './DrawerAccordionSections';
 
-const normalizeCategories = (categories) => {
-  if (Array.isArray(categories)) {
-    return categories.map((cat) => ({
-      id: cat.id,
-      label: cat.label,
-      badge: cat.badge || 'bg-slate-100 text-slate-700 border-slate-200'
-    }));
+const TODO_GROUPS = [
+  {
+    id: 'schedule',
+    label: 'スケジュール',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+    items: [
+      { id: 'sched-venue-day', label: '当日スケジュール(会場 等)', placeholder: 'メモ' },
+      { id: 'sched-ceremony', label: '式進行表(会場 等)', placeholder: 'メモ' },
+      { id: 'sched-reception', label: '宴進行表(会場 等)', placeholder: 'メモ' },
+      { id: 'sched-soonsu-day', label: '当日スケジュール（すんす作成分)', placeholder: 'メモ' },
+      { id: 'sched-final-sheet', label: '婚礼スケジュール最終確認シート（すんす作成分）', placeholder: 'メモ' },
+      { id: 'sched-family-hm', label: '親族ヘアメイクスケジュール(すんす作成分)', placeholder: 'メモ' }
+    ]
+  },
+  {
+    id: 'venue',
+    label: '会場',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+    items: [
+      { id: 'venue-delivery', label: '搬入・郵送手配', placeholder: 'いつ・どこに（メモ）' },
+      { id: 'venue-tel', label: '会場担当者とのTELメモ', placeholder: '自由入力' }
+    ]
+  },
+  {
+    id: 'sharing',
+    label: '各所スケジュール共有',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    items: [
+      { id: 'share-hm', label: 'ヘアメイクスタッフへ送付', placeholder: 'メモ' },
+      { id: 'share-couple', label: '新郎新婦へ送付', placeholder: 'メモ' },
+      { id: 'share-guests', label: '参列者へ送付', placeholder: 'メモ' },
+      { id: 'share-other', label: 'その他', placeholder: 'メモ' }
+    ]
   }
-  return Object.entries(categories || {}).map(([id, cfg]) => ({
-    id,
-    label: cfg.label,
-    badge: cfg.badge || 'bg-slate-100 text-slate-700 border-slate-200'
-  }));
+];
+
+const EMPTY_SECTIONS = {
+  arrangements: {
+    soonsuStaff: '',
+    mainHairMakeup: '',
+    familyHairMakeup: '',
+    other: ''
+  },
+  guests: {
+    rental: {
+      groomCount: 0,
+      groomNames: [],
+      brideCount: 0,
+      brideNames: []
+    },
+    hairMakeup: {
+      groomCount: 0,
+      brideCount: 0
+    }
+  },
+  billing: {
+    estimateNote: '',
+    statements: []
+  },
+  rehearsal: {
+    date: '',
+    docStatus: 'undone'
+  },
+  remarks: ''
 };
 
 const cloneWedding = (w) => {
   if (!w) return null;
-  if (typeof structuredClone === 'function') {
-    return structuredClone(w);
-  }
+  if (typeof structuredClone === 'function') return structuredClone(w);
   return JSON.parse(JSON.stringify(w));
 };
 
@@ -57,96 +100,76 @@ const normalizeCostumeInfo = (costumeInfo) => {
   };
 };
 
-const EMPTY_SECTIONS = {
-  rehearsalDocs: [],
-  scheduleNote: '',
-  delivery: {
-    method: '',
-    destination: '',
-    shipDate: '',
-    arriveDate: '',
-    note: ''
-  },
-  billing: {
-    estimateDone: false,
-    paid: false,
-    dueDate: '',
-    statementItems: [],
-    note: ''
-  },
-  guests: {
-    rental: {
-      groomCount: 0,
-      groomNames: [],
-      brideCount: 0,
-      brideNames: []
-    },
-    hairMakeup: {
-      groomCount: 0,
-      brideCount: 0,
-      note: ''
-    }
-  },
-  arrangements: {
-    staff: '',
-    mainHairMakeup: '',
-    familyHairMakeup: '',
-    other: ''
-  },
-  infoSharing: {
-    toCouple: { done: false, date: '', note: '' },
-    toGuests: { done: false, date: '', note: '' },
-    toHairMakeup: { done: false, date: '', note: '' },
-    venueLogs: []
-  }
+const createInitialTodoItems = (existingTasks) => {
+  const existingMap = new Map(
+    (Array.isArray(existingTasks) ? existingTasks : []).map((t) => [t.id, t])
+  );
+  const builtInIds = new Set(TODO_GROUPS.flatMap((g) => g.items.map((i) => i.id)));
+
+  const base = TODO_GROUPS.flatMap((group) =>
+    group.items.map((item) => {
+      const saved = existingMap.get(item.id);
+      return {
+        id: item.id,
+        category: group.id,
+        label: item.label,
+        placeholder: item.placeholder,
+        completed: Boolean(saved?.completed),
+        note: saved?.note || '',
+        isCustom: false
+      };
+    })
+  );
+
+  const customs = (Array.isArray(existingTasks) ? existingTasks : [])
+    .filter((t) => !builtInIds.has(t.id) && TODO_GROUPS.some((g) => g.id === t.category))
+    .map((t) => ({
+      id: t.id,
+      category: t.category,
+      label: t.label,
+      placeholder: 'メモ',
+      completed: Boolean(t.completed),
+      note: t.note || '',
+      isCustom: true
+    }));
+
+  return [...base, ...customs];
 };
 
 export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDelete }) {
   const [draftWedding, setDraftWedding] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [commentText, setCommentText] = useState('');
-  const [newTaskLabel, setNewTaskLabel] = useState('');
-  const [newTaskCategory, setNewTaskCategory] = useState('other');
-  const [collapsedCategories, setCollapsedCategories] = useState(() => {
-    const initial = {};
-    normalizeCategories(TASK_CATEGORIES).forEach((cat) => {
-      initial[cat.id] = true;
-    });
-    return initial;
+  const [openGroups, setOpenGroups] = useState({
+    schedule: false,
+    venue: false,
+    sharing: false
+  });
+  const [newTaskInputs, setNewTaskInputs] = useState({
+    schedule: '',
+    venue: '',
+    sharing: ''
   });
 
   useEffect(() => {
     if (!wedding) {
       setDraftWedding(null);
       setIsDirty(false);
-      setCommentText('');
       return;
     }
     const cloned = cloneWedding(wedding);
-    if (!cloned.drawerSections) {
-      cloned.drawerSections = cloneWedding(EMPTY_SECTIONS);
-    }
+    cloned.drawerSections = {
+      ...cloneWedding(EMPTY_SECTIONS),
+      ...(cloned.drawerSections || {})
+    };
+    cloned.tasks = createInitialTodoItems(cloned.tasks);
     setDraftWedding(cloned);
     setIsDirty(false);
-    setCommentText('');
   }, [wedding?.id]);
 
   if (!wedding || !draftWedding) return null;
 
-  const categories = normalizeCategories(TASK_CATEGORIES);
-
-  const baseTasks = draftWedding.tasks || createDefaultTasks();
-  const tasks = [
-    ...baseTasks,
-    ...(!baseTasks.some((t) => t.id === 'statement_issue')
-      ? [{ id: 'statement_issue', category: 'billing', label: '計算書', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '発行回・期日メモ' }]
-      : []),
-    ...(!baseTasks.some((t) => t.id === 'payment_confirm')
-      ? [{ id: 'payment_confirm', category: 'billing', label: '入金確認', completed: false, statusMode: 'simple', confirmationState: '未確定', note: '', placeholder: '着金日・メモ' }]
-      : [])
-  ];
-
+  const tasks = draftWedding.tasks || [];
   const progress = calculateProgress(tasks);
   const currentStore = draftWedding.store || 'kobe';
   const storeCfg = STORE_CONFIG[currentStore] || STORE_CONFIG.kobe;
@@ -159,12 +182,7 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
   };
 
   const updateCostumeInfo = (patch) =>
-    updateDraft({
-      costumeInfo: {
-        ...costumeInfo,
-        ...patch
-      }
-    });
+    updateDraft({ costumeInfo: { ...costumeInfo, ...patch } });
 
   const updateSections = (updater) => {
     setDraftWedding((prev) => {
@@ -175,16 +193,11 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
     setIsDirty(true);
   };
 
-  const updateTasks = (nextTasks) => updateDraft({ tasks: nextTasks });
-
   const handleSave = async () => {
     setIsSaving(true);
     try {
       const { id, createdAt, ...payload } = draftWedding;
-      await onUpdate(wedding.id, {
-        ...payload,
-        tasks
-      });
+      await onUpdate(wedding.id, { ...payload, tasks });
       setIsDirty(false);
       onClose();
     } finally {
@@ -193,133 +206,52 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
   };
 
   const handleCancel = () => {
-    if (isDirty) {
-      const ok = window.confirm('編集内容は保存されませんが、閉じますか？');
-      if (!ok) return;
-    }
+    if (isDirty && !window.confirm('編集内容は保存されませんが、閉じますか？')) return;
     setIsDirty(false);
     onClose();
   };
 
-  const toggleCategory = (catId) => {
-    setCollapsedCategories((prev) => ({
-      ...prev,
-      [catId]: !prev[catId]
-    }));
-  };
+  const toggleGroup = (groupId) =>
+    setOpenGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
 
-  const allCollapsed =
-    categories.length > 0 && categories.every((cat) => Boolean(collapsedCategories[cat.id]));
-
-  const toggleAllCategories = () => {
-    if (allCollapsed) {
-      setCollapsedCategories({});
-    } else {
-      const next = {};
-      categories.forEach((cat) => {
-        next[cat.id] = true;
-      });
-      setCollapsedCategories(next);
-    }
-  };
-
-  const handleTaskToggle = (taskId) =>
-    updateTasks(tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)));
-
-  const handleConfirmationToggle = (taskId) =>
-    updateTasks(
-      tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextState = t.confirmationState === '確定' ? '未確定' : '確定';
-        return {
-          ...t,
-          confirmationState: nextState,
-          completed: nextState === '確定' ? true : t.completed
-        };
-      })
-    );
-
-  const handleAddStatementTask = () => {
-    const count = tasks.filter(isStatementTask).length;
-    setCollapsedCategories((prev) => ({ ...prev, billing: false }));
-    updateTasks([
-      ...tasks,
-      {
-        id: `statement-${Date.now()}`,
-        category: 'billing',
-        label: `計算書 ${count + 1}回目`,
-        completed: false,
-        statusMode: 'statement',
-        confirmationState: '未確定',
-        dueDate: '',
-        note: '',
-        placeholder: '金額・送付メモ'
-      }
-    ]);
-  };
-
-  const handleFamilyCountChange = (taskId, side, value) =>
-    updateTasks(
-      tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        const nextGroom = side === 'groom' ? value : (t.groomFamilyCount ?? '');
-        const nextBride = side === 'bride' ? value : (t.brideFamilyCount ?? '');
-        const parts = [];
-        if (nextGroom !== '') parts.push(`新郎家${nextGroom}名`);
-        if (nextBride !== '') parts.push(`新婦家${nextBride}名`);
-        return {
-          ...t,
-          groomFamilyCount: nextGroom,
-          brideFamilyCount: nextBride,
-          note: parts.join(' / ')
-        };
-      })
-    );
-
-  const handleAddTask = (e) => {
-    e.preventDefault();
-    const trimmed = newTaskLabel.trim();
-    if (!trimmed) return;
-    setCollapsedCategories((prev) => ({ ...prev, [newTaskCategory]: false }));
-    updateTasks([
-      ...tasks,
-      {
-        id: `custom-${Date.now()}`,
-        category: newTaskCategory,
-        label: trimmed,
-        completed: false,
-        statusMode: 'simple',
-        confirmationState: '未確定',
-        note: '',
-        placeholder: 'メモを入力'
-      }
-    ]);
-    setNewTaskLabel('');
-  };
-
-  const handleAddComment = (e) => {
-    e.preventDefault();
-    const trimmed = commentText.trim();
-    if (!trimmed) return;
-    const now = new Date();
-    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-      now.getDate()
-    ).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}`;
+  const handleToggleTask = (taskId) =>
     updateDraft({
-      comments: [
-        { id: `c-${Date.now()}`, text: trimmed, createdAt: stamp },
-        ...(draftWedding.comments || [])
+      tasks: tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
+    });
+
+  const handleTaskNoteChange = (taskId, note) =>
+    updateDraft({
+      tasks: tasks.map((t) => (t.id === taskId ? { ...t, note } : t))
+    });
+
+  const handleAddTask = (groupId) => {
+    const label = (newTaskInputs[groupId] || '').trim();
+    if (!label) return;
+    updateDraft({
+      tasks: [
+        ...tasks,
+        {
+          id: `todo-${groupId}-${Date.now()}`,
+          category: groupId,
+          label,
+          placeholder: 'メモ',
+          completed: false,
+          note: '',
+          isCustom: true
+        }
       ]
     });
-    setCommentText('');
+    setNewTaskInputs((prev) => ({ ...prev, [groupId]: '' }));
+    setOpenGroups((prev) => ({ ...prev, [groupId]: true }));
   };
+
+  const handleRemoveTask = (taskId) =>
+    updateDraft({ tasks: tasks.filter((t) => t.id !== taskId) });
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/35 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col overflow-hidden">
-        {/* ヘッダー */}
+        {/* ヘッダー（そのまま） */}
         <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between bg-[#FAF8F5]">
           <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -364,7 +296,7 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
 
         {/* 本体スクロール */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {/* 基本情報 */}
+          {/* 基本情報（そのまま） */}
           <section className="bg-[#FAF8F5] rounded-2xl p-4 border border-stone-200/80 space-y-4">
             <div>
               <label className="block text-[11px] font-medium text-stone-500 mb-1.5">
@@ -476,7 +408,7 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
             </div>
           </section>
 
-          {/* 折り畳み7セクション */}
+          {/* 折りたたみセクション群 */}
           <DrawerAccordionSections
             costumeInfo={costumeInfo}
             onUpdateCostumeInfo={updateCostumeInfo}
@@ -484,286 +416,136 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
             onUpdateSections={updateSections}
           />
 
-          {/* 業務チェックリスト（ToDo） */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-slate-800">業務チェックリスト（ToDo）</h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleAllCategories}
-                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition"
-                >
-                  {allCollapsed ? 'すべて開く' : 'すべて閉じる'}
-                </button>
-                <span className="text-xs text-slate-400">
-                  {tasks.filter((t) => t.completed).length} / {tasks.length} 完了
-                </span>
-              </div>
+          {/* TODO（すべて > 折りたたみ） */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-800">TODO</h3>
+              <span className="text-xs text-slate-400">
+                {tasks.filter((t) => t.completed).length} / {tasks.length} 完了
+              </span>
             </div>
 
-            {categories.map((cat) => {
-              const catTasks = tasks.filter(
-                (t) => t.category === cat.id || t.category === cat.label
-              );
-              const isCollapsed = Boolean(collapsedCategories[cat.id]);
+            {TODO_GROUPS.map((group) => {
+              const groupTasks = tasks.filter((t) => t.category === group.id);
+              const isOpen = Boolean(openGroups[group.id]);
+              const doneCount = groupTasks.filter((t) => t.completed).length;
 
               return (
                 <div
-                  key={cat.id}
+                  key={group.id}
                   className="rounded-2xl border border-slate-200 bg-white overflow-hidden"
                 >
-                  <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleCategory(cat.id)}
-                      className="flex items-center gap-1.5 text-left min-w-0 flex-1"
-                      aria-expanded={!isCollapsed}
-                    >
-                      {isCollapsed ? (
-                        <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                      ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.id)}
+                    aria-expanded={isOpen}
+                    className="w-full px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-left hover:bg-slate-100/70 transition"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {isOpen ? (
                         <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                       )}
                       <span
-                        className={`text-xs font-bold px-2.5 py-0.5 rounded-full border truncate ${cat.badge}`}
+                        className={`text-xs font-bold px-2.5 py-0.5 rounded-full border truncate ${group.badge}`}
                       >
-                        {cat.label}
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {cat.id === 'billing' && (
-                        <button
-                          type="button"
-                          onClick={handleAddStatementTask}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                        >
-                          <Plus className="w-3 h-3" />
-                          計算書を追加
-                        </button>
-                      )}
-                      <span className="text-[11px] text-slate-400">
-                        {catTasks.filter((t) => t.completed).length}/{catTasks.length}
+                        {group.label}
                       </span>
                     </div>
-                  </div>
+                    <span className="text-[11px] text-slate-400 shrink-0">
+                      {doneCount}/{groupTasks.length}
+                    </span>
+                  </button>
 
-                  {!isCollapsed && (
+                  {isOpen && (
                     <div className="divide-y divide-slate-100">
-                      {catTasks.map((task) => {
-                        const statementRow = isStatementTask(task);
-                        const overdueUnpaid = statementRow && isTaskOverdueUnpaid(task);
-                        return (
-                          <div
-                            key={task.id}
-                            className="px-4 py-3 flex flex-col gap-2 hover:bg-slate-50/60"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleTaskToggle(task.id)}
-                                className="flex items-center gap-2.5 text-left min-w-0"
-                              >
-                                {task.completed ? (
-                                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-                                ) : (
-                                  <Circle className="w-5 h-5 text-slate-300 shrink-0" />
-                                )}
-                                <span
-                                  className={`text-sm font-medium truncate ${
-                                    task.completed
-                                      ? 'line-through text-slate-400'
-                                      : 'text-slate-800'
-                                  }`}
-                                >
-                                  {task.label}
-                                </span>
-                              </button>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {overdueUnpaid && (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                    未入金
-                                  </span>
-                                )}
-                                {task.statusMode === 'confirmation' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleConfirmationToggle(task.id)}
-                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                                      task.confirmationState === '確定'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                        : 'bg-amber-50 text-amber-700 border-amber-200'
-                                    }`}
-                                  >
-                                    {task.confirmationState || '未確定'}
-                                  </button>
-                                )}
-                                {(task.id.startsWith('custom-') ||
-                                  task.id.startsWith('statement-')) && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      updateTasks(tasks.filter((t) => t.id !== task.id))
-                                    }
-                                    className="p-1 text-slate-300 hover:text-rose-500"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 pl-7">
-                              <span className="text-xs font-bold text-slate-400">→</span>
-                              {task.statusMode === 'family' ? (
-                                <div className="flex flex-wrap items-center gap-2 flex-1">
-                                  {[
-                                    ['groom', '新郎家', 'groomFamilyCount'],
-                                    ['bride', '新婦家', 'brideFamilyCount']
-                                  ].map(([side, label, key]) => (
-                                    <label
-                                      key={side}
-                                      className="inline-flex items-center gap-1.5 text-xs text-stone-600 bg-[#FAF8F5] border border-stone-200 rounded-lg px-2.5 py-1"
-                                    >
-                                      <span>{label}</span>
-                                      <input
-                                        type="number"
-                                        min="0"
-                                        value={task[key] ?? ''}
-                                        onChange={(e) =>
-                                          handleFamilyCountChange(task.id, side, e.target.value)
-                                        }
-                                        placeholder="0"
-                                        className="w-14 px-1.5 py-0.5 rounded border border-stone-300 bg-white text-xs text-right"
-                                      />
-                                      <span>人</span>
-                                    </label>
-                                  ))}
-                                </div>
-                              ) : statementRow ? (
-                                <div className="flex flex-wrap items-center gap-2 flex-1">
-                                  <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 bg-[#FAF8F5] border border-stone-200 rounded-lg px-2 py-1">
-                                    <span>期日</span>
-                                    <input
-                                      type="date"
-                                      value={task.dueDate || ''}
-                                      onChange={(e) =>
-                                        updateTasks(
-                                          tasks.map((t) =>
-                                            t.id === task.id
-                                              ? { ...t, dueDate: e.target.value }
-                                              : t
-                                          )
-                                        )
-                                      }
-                                      className="bg-transparent text-xs text-stone-800 focus:outline-none min-w-0 max-w-full"
-                                    />
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={task.note || ''}
-                                    onChange={(e) =>
-                                      updateTasks(
-                                        tasks.map((t) =>
-                                          t.id === task.id ? { ...t, note: e.target.value } : t
-                                        )
-                                      )
-                                    }
-                                    placeholder={task.placeholder || '金額・送付メモ'}
-                                    className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-300"
-                                  />
-                                </div>
+                      {groupTasks.map((task) => (
+                        <div key={task.id} className="px-4 py-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleTask(task.id)}
+                              className="flex items-center gap-2.5 text-left min-w-0"
+                            >
+                              {task.completed ? (
+                                <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                               ) : (
-                                <input
-                                  type="text"
-                                  value={task.note || ''}
-                                  onChange={(e) =>
-                                    updateTasks(
-                                      tasks.map((t) =>
-                                        t.id === task.id ? { ...t, note: e.target.value } : t
-                                      )
-                                    )
-                                  }
-                                  placeholder={task.placeholder || 'メモ・名前を入力'}
-                                  className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                />
+                                <Circle className="w-5 h-5 text-slate-300 shrink-0" />
                               )}
-                            </div>
+                              <span
+                                className={`text-sm font-medium ${
+                                  task.completed
+                                    ? 'line-through text-slate-400'
+                                    : 'text-slate-800'
+                                }`}
+                              >
+                                {task.label}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTask(task.id)}
+                              className="p-1 text-slate-300 hover:text-rose-500 shrink-0"
+                              title="削除"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                        );
-                      })}
+                          <div className="flex items-center gap-2 pl-7">
+                            <span className="text-xs font-bold text-slate-400">→</span>
+                            <input
+                              type="text"
+                              value={task.note || ''}
+                              onChange={(e) => handleTaskNoteChange(task.id, e.target.value)}
+                              placeholder={task.placeholder || 'メモ'}
+                              className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-300"
+                            />
+                          </div>
+                        </div>
+                      ))}
+
+                      <div className="px-4 py-3 bg-[#FAF8F5] flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={newTaskInputs[group.id] || ''}
+                          onChange={(e) =>
+                            setNewTaskInputs((prev) => ({
+                              ...prev,
+                              [group.id]: e.target.value
+                            }))
+                          }
+                          placeholder={`${group.label}にTODOを追加`}
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddTask(group.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          追加
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
               );
             })}
-
-            <form onSubmit={handleAddTask} className="flex flex-col sm:flex-row gap-2 pt-1">
-              <select
-                value={newTaskCategory}
-                onChange={(e) => setNewTaskCategory(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-              >
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                value={newTaskLabel}
-                onChange={(e) => setNewTaskLabel(e.target.value)}
-                placeholder="追加するToDo名"
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold shrink-0"
-              >
-                ToDo追加
-              </button>
-            </form>
           </section>
 
-          {/* 申し送り・共有メモ */}
-          <section className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-              <MessageSquare className="w-4 h-4 text-slate-500" />
-              申し送り・共有メモ
-            </h3>
-            <form onSubmit={handleAddComment} className="flex gap-2">
-              <input
-                type="text"
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="共有したい連絡事項を入力..."
-                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-1.5"
-              >
-                <Send className="w-4 h-4" />
-                送信
-              </button>
-            </form>
-            <div className="space-y-2">
-              {(draftWedding.comments || []).length === 0 ? (
-                <p className="text-xs text-slate-400 py-3">申し送り履歴はまだありません。</p>
-              ) : (
-                (draftWedding.comments || []).map((c) => (
-                  <div
-                    key={c.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1"
-                  >
-                    <p className="text-sm text-slate-800">{c.text}</p>
-                    <p className="text-[11px] text-slate-400">{c.createdAt}</p>
-                  </div>
-                ))
-              )}
-            </div>
+          {/* 備考欄（将来拡張用に残す） */}
+          <section className="rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-2">
+            <label className="block text-xs font-bold text-slate-800">備考欄</label>
+            <textarea
+              rows={3}
+              value={sections.remarks || ''}
+              onChange={(e) =>
+                updateSections((prev) => ({ ...prev, remarks: e.target.value }))
+              }
+              placeholder="今後の共有・メモ用に残せます..."
+              className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
+            />
           </section>
         </div>
 
