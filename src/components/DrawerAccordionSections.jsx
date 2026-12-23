@@ -284,71 +284,91 @@ export default function DrawerAccordionSections({
         </div>
       </AccordionCard>
 
-      {/* 2. 手配 */}
-      <AccordionCard
-        title="手配"
-        isOpen={openSections.arrangements}
-        onToggle={() => toggleSection('arrangements')}
-      >
-        {[
-          ['soonsooStaff', '出張すんすスタッフ'],
-          ['mainHairMakeup', 'メインヘアメイク'],
-          ['familyHairMakeup', '親族ヘアメイク'],
-          ['other', 'その他']
-        ].map(([key, label]) => {
-          const canConfirm = [
-            'soonsooStaff',
-            'mainHairMakeup',
-            'familyHairMakeup'
-          ].includes(key);
-          const isConfirmed = Boolean(sections.arrangementConfirmed?.[key]);
+            {/* 2. 手配 */}
+      {(() => {
+        const arr = sections?.arrangements || {};
+        const confirmed = sections?.arrangementConfirmed || {};
+        const badges = [
+          arr.soonsooStaff?.trim()
+            ? `${confirmed.soonsooStaff ? '✓' : ''}${arr.soonsooStaff.trim()}`
+            : null,
+          arr.mainHairMakeup?.trim()
+            ? `${confirmed.mainHairMakeup ? '✓' : ''}${arr.mainHairMakeup.trim()}`
+            : null,
+          arr.familyHairMakeup?.trim()
+            ? `${confirmed.familyHairMakeup ? '✓' : ''}${arr.familyHairMakeup.trim()}`
+            : null,
+          arr.other?.trim() ? arr.other.trim() : null,
+        ].filter(Boolean);
 
-          return (
-            <div key={key} className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-slate-700">
-                  {label}
-                </span>
-                {canConfirm && (
-                  <button
-                    type="button"
-                    onClick={() =>
+        return (
+          <AccordionCard
+            title="手配"
+            badge={badges.length ? badges.join(' / ') : null}
+            isOpen={openSections.arrangements}
+            onToggle={() => toggleSection('arrangements')}
+          >
+            {[
+              ['soonsooStaff', '出張すんすスタッフ'],
+              ['mainHairMakeup', 'メインヘアメイク'],
+              ['familyHairMakeup', '親族ヘアメイク'],
+              ['other', 'その他'],
+            ].map(([key, label]) => {
+              const canConfirm = [
+                'soonsooStaff',
+                'mainHairMakeup',
+                'familyHairMakeup',
+              ].includes(key);
+              const isConfirmed = Boolean(sections.arrangementConfirmed?.[key]);
+
+              return (
+                <div key={key} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      {label}
+                    </span>
+                    {canConfirm && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSections((prev) => ({
+                            ...prev,
+                            arrangementConfirmed: {
+                              ...(prev.arrangementConfirmed || {}),
+                              [key]: !prev.arrangementConfirmed?.[key],
+                            },
+                          }))
+                        }
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
+                          isConfirmed
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isConfirmed ? '確定済み' : '確定'}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={sections.arrangements?.[key] || ''}
+                    onChange={(e) =>
                       onUpdateSections((prev) => ({
                         ...prev,
-                        arrangementConfirmed: {
-                          ...(prev.arrangementConfirmed || {}),
-                          [key]: !prev.arrangementConfirmed?.[key]
-                        }
+                        arrangements: {
+                          ...(prev.arrangements || {}),
+                          [key]: e.target.value,
+                        },
                       }))
                     }
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
-                      isConfirmed
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {isConfirmed ? '確定済み' : '確定'}
-                  </button>
-                )}
-              </div>
-              <input
-                type="text"
-                value={sections.arrangements?.[key] || ''}
-                onChange={(e) =>
-                  onUpdateSections((prev) => ({
-                    ...prev,
-                    arrangements: {
-                      ...(prev.arrangements || {}),
-                      [key]: e.target.value
-                    }
-                  }))
-                }
-                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
-              />
-            </div>
-          );
-        })}
-      </AccordionCard>
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
+                  />
+                </div>
+              );
+            })}
+          </AccordionCard>
+        );
+      })()}
 
       {/* 3. 参列者対応 */}
       <AccordionCard
