@@ -347,7 +347,7 @@ const typeOptions =
                   className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
                 />
               </div>
-          }))}
+          })}
       </AccordionCard>
 
       {/* 3. 参列者対応 */}
