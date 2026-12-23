@@ -188,7 +188,16 @@ export default function WeddingDetailDrawer({ wedding, onClose, onUpdate, onDele
     setIsDirty(false);
     onClose();
   };
-
+  
+const handleDelete = async () => {
+    const coupleLabel = formatCoupleDisplay(draftWedding.groomName, draftWedding.brideName);
+    const ok = window.confirm(
+      `ほんまに削除していい？\n「${coupleLabel}」の案件データを完全に削除します。`
+    );
+    if (!ok) return;
+    await onDelete(wedding.id);
+  };
+  
   const handleToggleTask = (taskId) =>
     updateDraft({
       tasks: tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
