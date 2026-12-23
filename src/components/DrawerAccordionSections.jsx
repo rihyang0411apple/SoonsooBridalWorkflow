@@ -349,12 +349,6 @@ const typeOptions =
               </div>
           })}
       </AccordionCard>
-              placeholder={`${label}の担当・メモ`}
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
-            />
-          </div>
-        ))}
-      </AccordionCard>
 
       {/* 3. 参列者対応 */}
       <AccordionCard
