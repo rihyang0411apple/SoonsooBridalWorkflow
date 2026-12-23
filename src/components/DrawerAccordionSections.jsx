@@ -289,23 +289,66 @@ const typeOptions =
         isOpen={openSections.arrangements}
         onToggle={() => toggleSection('arrangements')}
       >
-        {[
-          ['soonsuStaff', '出張すんすスタッフ'],
-          ['mainHairMakeup', 'メインヘアメイク'],
-          ['familyHairMakeup', '親族ヘアメイク'],
-          ['other', 'その他']
-        ].map(([key, label]) => (
-          <label key={key} className="block space-y-1">
-            <span className="text-[11px] font-semibold text-slate-700">{label}</span>
-            <input
-              type="text"
-              value={sections.arrangements?.[key] || ''}
-              onChange={(e) =>
-                onUpdateSections((prev) => ({
-                  ...prev,
-                  arrangements: { ...prev.arrangements, [key]: e.target.value }
-                }))
-              }
+       {[
+            ['soonsooStaff', '出張すんすスタッフ'],
+            ['mainHairMakeup', 'メインヘアメイク'],
+            ['familyHairMakeup', '親族ヘアメイク'],
+            ['other', 'その他'],
+          ].map(([key, label]) => {
+            const canConfirm = [
+              'soonsooStaff',
+              'mainHairMakeup',
+              'familyHairMakeup',
+            ].includes(key);
+            const isConfirmed = Boolean(
+              sections.arrangementConfirmed?.[key]
+            );
+
+            return (
+              <div key={key} className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-700">
+                    {label}
+                  </span>
+                  {canConfirm && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSections((prev) => ({
+                          ...prev,
+                          arrangementConfirmed: {
+                            ...(prev.arrangementConfirmed || {}),
+                            [key]: !prev.arrangementConfirmed?.[key],
+                          },
+                        }))
+                      }
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
+                        isConfirmed
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {isConfirmed ? '確定済み' : '確定'}
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={sections.arrangements?.[key] || ''}
+                  onChange={(e) =>
+                    onUpdateSections((prev) => ({
+                      ...prev,
+                      arrangements: {
+                        ...prev.arrangements,
+                        [key]: e.target.value,
+                      },
+                    }))
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
+                />
+              </div>
+            );
+          })}
               placeholder={`${label}の担当・メモ`}
               className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
             />
