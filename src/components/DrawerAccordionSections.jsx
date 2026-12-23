@@ -557,10 +557,10 @@ export default function DrawerAccordionSections({
         </div>
       </AccordionCard>
 
-      {/* 5. リハーサル */}
+    {/* 5. リハーサル/最終衣装合わせ */}
       <AccordionCard
-        title="リハーサル"
-        badge={rehearsal.date ? rehearsal.date : '未定'}
+        title="リハーサル/最終衣装合わせ"
+        badge={formatDateWithWeekday(rehearsal.date, '未定')}
         isOpen={openSections.rehearsal}
         onToggle={() => toggleSection('rehearsal')}
       >
