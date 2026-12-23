@@ -8,6 +8,7 @@ import {
   X
 } from 'lucide-react';
 import { formatDateWithWeekday } from '../constants/bridal';
+
 const GROOM_COSTUME_TYPES = ['古典', 'TX', 'スーツ', 'その他'];
 const BRIDE_COSTUME_TYPES = ['チマチョゴリ', 'ドレス', '古典', 'その他']; // 必要に応じて調整
 const COSTUME_SCENES = ['', '挙式', '披露宴①', '披露宴②', '披露宴③', '撮影', 'その他'];
@@ -110,9 +111,9 @@ export default function DrawerAccordionSections({
   const renderCostumeSide = (sideKey, label) => {
     const items = costumeInfo[sideKey] || [];
     const setItems = (nextItems) => onUpdateCostumeInfo({ [sideKey]: nextItems });
-const typeOptions =
-  sideKey === 'groomItems' ? GROOM_COSTUME_TYPES : COSTUME_TYPES;
-    
+    const typeOptions =
+      sideKey === 'groomItems' ? GROOM_COSTUME_TYPES : COSTUME_TYPES;
+
     const handleAdd = () =>
       setItems([
         ...items,
@@ -177,11 +178,11 @@ const typeOptions =
                     onChange={(e) => handlePatch(item.id, { type: e.target.value })}
                     className="px-2 py-1 rounded-md border border-slate-300 bg-white text-xs text-stone-900"
                   >
-                 {typeOptions.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
+                    {typeOptions.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
                   </select>
                   <button
                     type="button"
@@ -275,7 +276,7 @@ const typeOptions =
           </label>
           <textarea
             rows={2}
-            value={costumeInfo.note}
+            value={costumeInfo.note || ''}
             onChange={(e) => onUpdateCostumeInfo({ note: e.target.value })}
             placeholder="返却期限、ベール・アクセサリー、手配メモなど..."
             className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
@@ -289,65 +290,64 @@ const typeOptions =
         isOpen={openSections.arrangements}
         onToggle={() => toggleSection('arrangements')}
       >
-       {[
-            ['soonsooStaff', '出張すんすスタッフ'],
-            ['mainHairMakeup', 'メインヘアメイク'],
-            ['familyHairMakeup', '親族ヘアメイク'],
-            ['other', 'その他'],
-          ].map(([key, label]) => {
-            const canConfirm = [
-              'soonsooStaff',
-              'mainHairMakeup',
-              'familyHairMakeup',
-            ].includes(key);
-            const isConfirmed = Boolean(
-              sections.arrangementConfirmed?.[key]
-            );
+        {[
+          ['soonsooStaff', '出張すんすスタッフ'],
+          ['mainHairMakeup', 'メインヘアメイク'],
+          ['familyHairMakeup', '親族ヘアメイク'],
+          ['other', 'その他']
+        ].map(([key, label]) => {
+          const canConfirm = [
+            'soonsooStaff',
+            'mainHairMakeup',
+            'familyHairMakeup'
+          ].includes(key);
+          const isConfirmed = Boolean(sections.arrangementConfirmed?.[key]);
 
-            return (
-              <div key={key} className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-700">
-                    {label}
-                  </span>
-                  {canConfirm && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onUpdateSections((prev) => ({
-                          ...prev,
-                          arrangementConfirmed: {
-                            ...(prev.arrangementConfirmed || {}),
-                            [key]: !prev.arrangementConfirmed?.[key],
-                          },
-                        }))
-                      }
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
-                        isConfirmed
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {isConfirmed ? '確定済み' : '確定'}
-                    </button>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={sections.arrangements?.[key] || ''}
-                  onChange={(e) =>
-                    onUpdateSections((prev) => ({
-                      ...prev,
-                      arrangements: {
-                        ...prev.arrangements,
-                        [key]: e.target.value,
-                      },
-                    }))
-                  }
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
-                />
+          return (
+            <div key={key} className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-700">
+                  {label}
+                </span>
+                {canConfirm && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateSections((prev) => ({
+                        ...prev,
+                        arrangementConfirmed: {
+                          ...(prev.arrangementConfirmed || {}),
+                          [key]: !prev.arrangementConfirmed?.[key]
+                        }
+                      }))
+                    }
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
+                      isConfirmed
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {isConfirmed ? '確定済み' : '確定'}
+                  </button>
+                )}
               </div>
-          })}
+              <input
+                type="text"
+                value={sections.arrangements?.[key] || ''}
+                onChange={(e) =>
+                  onUpdateSections((prev) => ({
+                    ...prev,
+                    arrangements: {
+                      ...(prev.arrangements || {}),
+                      [key]: e.target.value
+                    }
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
+              />
+            </div>
+          );
+        })}
       </AccordionCard>
 
       {/* 3. 参列者対応 */}
@@ -598,7 +598,7 @@ const typeOptions =
         </div>
       </AccordionCard>
 
-    {/* 5. リハーサル/最終衣装合わせ */}
+      {/* 5. リハーサル/最終衣装合わせ */}
       <AccordionCard
         title="リハーサル/最終衣装合わせ"
         badge={formatDateWithWeekday(rehearsal.date, '未定')}
