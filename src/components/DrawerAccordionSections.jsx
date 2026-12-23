@@ -7,6 +7,7 @@ import {
   Plus,
   X
 } from 'lucide-react';
+import { formatDateWithWeekday } from '../constants/bridal';
 
 const COSTUME_SCENES = ['', '挙式', '披露宴①', '披露宴②', '披露宴③', '撮影', 'その他'];
 const COSTUME_TYPES = ['古典', '唐衣', 'チョゴリ', 'その他'];
