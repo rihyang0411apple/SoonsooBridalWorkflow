@@ -256,7 +256,7 @@ const handleDelete = async () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => onDelete(wedding.id)}
+              onClick={handleDelete}
               className="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50"
               title="削除"
             >
