@@ -174,3 +174,15 @@ export const TASK_CATEGORIES = [
   { id: 'delivery', label: '搬入・郵送' },
   { id: 'other', label: 'その他' },
 ];
+
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+export const formatDateWithWeekday = (dateStr, fallback = '未定') => {
+  if (!dateStr) return fallback;
+  const normalized = String(dateStr).replace(/\//g, '-');
+  const [y, m, d] = normalized.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const date = new Date(y, m - 1, d);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  return `${normalized} (${WEEKDAYS[date.getDay()]})`;
+};
