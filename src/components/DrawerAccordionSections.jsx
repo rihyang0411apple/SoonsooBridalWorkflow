@@ -110,7 +110,9 @@ export default function DrawerAccordionSections({
   const renderCostumeSide = (sideKey, label) => {
     const items = costumeInfo[sideKey] || [];
     const setItems = (nextItems) => onUpdateCostumeInfo({ [sideKey]: nextItems });
-
+const typeOptions =
+  sideKey === 'groomItems' ? GROOM_COSTUME_TYPES : COSTUME_TYPES;
+    
     const handleAdd = () =>
       setItems([
         ...items,
@@ -175,11 +177,11 @@ export default function DrawerAccordionSections({
                     onChange={(e) => handlePatch(item.id, { type: e.target.value })}
                     className="px-2 py-1 rounded-md border border-slate-300 bg-white text-xs text-stone-900"
                   >
-                    {COSTUME_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
+                 {typeOptions.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
                   </select>
                   <button
                     type="button"
