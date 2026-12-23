@@ -77,6 +77,17 @@ const cloneWedding = (w) => {
   return JSON.parse(JSON.stringify(w));
 };
 
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+const formatWeddingDateWithWeekday = (dateStr) => {
+  if (!dateStr) return '挙式日未設定';
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  const date = new Date(y, m - 1, d);
+  if (Number.isNaN(date.getTime())) return dateStr;
+  return `${dateStr} (${WEEKDAYS[date.getDay()]})`;
+};
+
 const normalizeCostumeInfo = (costumeInfo) => {
   if (!costumeInfo || typeof costumeInfo !== 'object') {
     return { groomItems: [], brideItems: [], note: '' };
