@@ -347,8 +347,8 @@ const typeOptions =
                   className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
                 />
               </div>
-            );
           })}
+      </AccordionCard>
               placeholder={`${label}の担当・メモ`}
               className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs"
             />
