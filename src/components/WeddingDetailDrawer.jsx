@@ -251,8 +251,8 @@ const handleDelete = async () => {
                 <span className={`w-1.5 h-1.5 rounded-full ${storeCfg.dot}`} />
                 {storeCfg.label}
               </span>
-              <span className="text-xs font-medium text-stone-500">
-                {draftWedding.weddingDate || '挙式日未設定'}
+             <span className="text-xs font-medium text-stone-500">
+                {formatWeddingDateWithWeekday(draftWedding.weddingDate)}
               </span>
               {isDirty && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
