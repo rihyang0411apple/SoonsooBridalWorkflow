@@ -33,7 +33,7 @@ function AccordionCard({ title, badge, isOpen, onToggle, children }) {
           )}
           <span className="text-xs font-bold text-slate-800 truncate">{title}</span>
           {badge ? (
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-600 shrink-0">
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-600 truncate max-w-[180px] sm:max-w-[300px]">
               {badge}
             </span>
           ) : null}
@@ -221,32 +221,18 @@ export default function DrawerAccordionSections({
   const statements = sections.billing?.statements || [];
   const rehearsal = sections.rehearsal || { date: '', docStatus: 'undone' };
 
-  const handleRentalCountChange = (countKey, namesKey, rawValue) => {
+  const handleRentalCountChange = (countKey, _namesKey, rawValue) => {
     const nextCount = Math.max(0, Number(rawValue) || 0);
-    onUpdateSections((prev) => {
-      const currentRental = prev.guests?.rental || {};
-      const currentNames = Array.isArray(currentRental[namesKey])
-        ? currentRental[namesKey]
-        : [];
-      const nextNames =
-        currentNames.length >= nextCount
-          ? currentNames.slice(0, nextCount)
-          : [
-              ...currentNames,
-              ...Array.from({ length: nextCount - currentNames.length }, () => '')
-            ];
-      return {
-        ...prev,
-        guests: {
-          ...prev.guests,
-          rental: {
-            ...currentRental,
-            [countKey]: nextCount,
-            [namesKey]: nextNames
-          }
+    onUpdateSections((prev) => ({
+      ...prev,
+      guests: {
+        ...prev.guests,
+        rental: {
+          ...(prev.guests?.rental || {}),
+          [countKey]: nextCount
         }
-      };
-    });
+      }
+    }));
   };
 
   const handleAddGroupTask = (groupId) => {
@@ -284,7 +270,7 @@ export default function DrawerAccordionSections({
         </div>
       </AccordionCard>
 
-            {/* 2. 手配 */}
+      {/* 2. 手配 */}
       {(() => {
         const arr = sections?.arrangements || {};
         const confirmed = sections?.arrangementConfirmed || {};
@@ -298,7 +284,7 @@ export default function DrawerAccordionSections({
           arr.familyHairMakeup?.trim()
             ? `${confirmed.familyHairMakeup ? '✓' : ''}${arr.familyHairMakeup.trim()}`
             : null,
-          arr.other?.trim() ? arr.other.trim() : null,
+          arr.other?.trim() ? arr.other.trim() : null
         ].filter(Boolean);
 
         return (
@@ -312,12 +298,12 @@ export default function DrawerAccordionSections({
               ['soonsooStaff', '出張すんすスタッフ'],
               ['mainHairMakeup', 'メインヘアメイク'],
               ['familyHairMakeup', '親族ヘアメイク'],
-              ['other', 'その他'],
+              ['other', 'その他']
             ].map(([key, label]) => {
               const canConfirm = [
                 'soonsooStaff',
                 'mainHairMakeup',
-                'familyHairMakeup',
+                'familyHairMakeup'
               ].includes(key);
               const isConfirmed = Boolean(sections.arrangementConfirmed?.[key]);
 
@@ -335,8 +321,8 @@ export default function DrawerAccordionSections({
                             ...prev,
                             arrangementConfirmed: {
                               ...(prev.arrangementConfirmed || {}),
-                              [key]: !prev.arrangementConfirmed?.[key],
-                            },
+                              [key]: !prev.arrangementConfirmed?.[key]
+                            }
                           }))
                         }
                         className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition ${
@@ -357,8 +343,8 @@ export default function DrawerAccordionSections({
                         ...prev,
                         arrangements: {
                           ...(prev.arrangements || {}),
-                          [key]: e.target.value,
-                        },
+                          [key]: e.target.value
+                        }
                       }))
                     }
                     className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
@@ -384,53 +370,107 @@ export default function DrawerAccordionSections({
             ['新婦家', 'brideCount', 'brideNames']
           ].map(([label, countKey, namesKey]) => {
             const count = Number(rental[countKey] || 0);
-            const names = Array.from({ length: count }, (_, idx) => rental[namesKey]?.[idx] || '');
+            const names = Array.isArray(rental[namesKey]) ? rental[namesKey] : [];
+
+            const handleAddName = () => {
+              onUpdateSections((prev) => {
+                const curRental = prev.guests?.rental || {};
+                const curNames = Array.isArray(curRental[namesKey]) ? curRental[namesKey] : [];
+                return {
+                  ...prev,
+                  guests: {
+                    ...prev.guests,
+                    rental: {
+                      ...curRental,
+                      [namesKey]: [...curNames, '']
+                    }
+                  }
+                };
+              });
+            };
+
+            const handleRemoveName = (targetIdx) => {
+              onUpdateSections((prev) => {
+                const curRental = prev.guests?.rental || {};
+                const curNames = Array.isArray(curRental[namesKey]) ? curRental[namesKey] : [];
+                return {
+                  ...prev,
+                  guests: {
+                    ...prev.guests,
+                    rental: {
+                      ...curRental,
+                      [namesKey]: curNames.filter((_, i) => i !== targetIdx)
+                    }
+                  }
+                };
+              });
+            };
+
             return (
               <div
                 key={countKey}
                 className="space-y-2 p-2.5 rounded-lg bg-[#FAF8F5] border border-stone-200"
               >
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
-                  <span>{label}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={count}
-                    onChange={(e) => handleRentalCountChange(countKey, namesKey, e.target.value)}
-                    className="w-16 px-2 py-1 rounded-lg border border-stone-300 bg-white text-xs"
-                  />
-                  <span>人</span>
-                </label>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <span>{label}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={count}
+                      onChange={(e) => handleRentalCountChange(countKey, namesKey, e.target.value)}
+                      className="w-16 px-2 py-1 rounded-lg border border-stone-300 bg-white text-xs"
+                    />
+                    <span>人</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddName}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-[11px] font-medium text-stone-700"
+                  >
+                    <Plus className="w-3 h-3" />
+                    名前を追加
+                  </button>
+                </div>
 
-                {count > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {names.length > 0 && (
+                  <div className="space-y-1.5">
                     {names.map((name, idx) => (
-                      <input
-                        key={idx}
-                        type="text"
-                        value={name}
-                        onChange={(e) =>
-                          onUpdateSections((prev) => {
-                            const curRental = prev.guests?.rental || {};
-                            const curNames = Array.from({ length: count }, (_, i) =>
-                              curRental[namesKey]?.[i] || ''
-                            );
-                            curNames[idx] = e.target.value;
-                            return {
-                              ...prev,
-                              guests: {
-                                ...prev.guests,
-                                rental: {
-                                  ...curRental,
-                                  [namesKey]: curNames
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={name}
+                          onChange={(e) =>
+                            onUpdateSections((prev) => {
+                              const curRental = prev.guests?.rental || {};
+                              const curNames = Array.isArray(curRental[namesKey])
+                                ? [...curRental[namesKey]]
+                                : [];
+                              curNames[idx] = e.target.value;
+                              return {
+                                ...prev,
+                                guests: {
+                                  ...prev.guests,
+                                  rental: {
+                                    ...curRental,
+                                    [namesKey]: curNames
+                                  }
                                 }
-                              }
-                            };
-                          })
-                        }
-                        placeholder={`${label} ${idx + 1}人目のお名前`}
-                        className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
-                      />
+                              };
+                            })
+                          }
+                          placeholder={`${label} ${idx + 1}人目のお名前`}
+                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveName(idx)}
+                          className="p-1 text-stone-400 hover:text-rose-600 shrink-0"
+                          title="削除"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
