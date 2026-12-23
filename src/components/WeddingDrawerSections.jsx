@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EMPTY_DRAWER_SECTIONS, makeUid } from '../utils/drawerSections';
+import { formatDateWithWeekday } from '../constants/bridal';
 
 function AccordionSection({ title, badge, isOpen, onToggle, children }) {
   return (
